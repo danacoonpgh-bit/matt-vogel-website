@@ -209,6 +209,7 @@
       '<div class="tyk-field"><label for="tyk-r">I\'m</label><select id="tyk-r" name="role">' +
       ['Buying', 'Selling', 'Buying and selling', 'Just curious'].map(v => '<option' + ((role === "buyer" && v === "Buying") || (role === "seller" && v === "Selling") ? " selected" : "") + '>' + v + '</option>').join("") + '</select></div>' +
       '<div class="tyk-field"><label for="tyk-q">Your question</label><textarea id="tyk-q" name="question" required></textarea></div>' +
+      '<div class="tyk-hp" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="tyk-w">Leave this empty</label><input id="tyk-w" name="website" tabindex="-1" autocomplete="off"></div>' +
       '<div class="tyk-err" id="tyk-err" role="alert"></div>' +
       '<div class="tyk-actions" style="margin-top:0"><button class="tyk-btn" type="submit">Send to Matt</button></div>' +
       '<p style="font-size:13px;color:var(--muted)">Prefer to talk? Call or text Matt at <a href="tel:4125250112" style="color:var(--blue);font-weight:600">412.525.0112</a>.</p></form>';
@@ -237,10 +238,12 @@
     if (CFG.preview) return done("preview");
     if (CFG.endpoint) {
       const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Sending...";
-      fetch(CFG.endpoint, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ name: d.name, email: d.email, phone: d.phone, role: d.role, question: d.question, _subject: subject, _replyto: d.email }) })
-        .then(r => { if (!r.ok) throw 0; done("sent"); })
-        .catch(() => { btn.disabled = false; btn.textContent = "Send to Matt"; err.textContent = "That didn't go through. Try again, or call Matt at 412.525.0112."; });
+      // text/plain keeps this a simple request (no CORS preflight), which Google Apps Script needs
+      fetch(CFG.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ source: "Ask Matt (quiz)", name: d.name, email: d.email, phone: d.phone || "", role: d.role, message: d.question, website: d.website || "", subject: subject }) })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(j => { if (!j || !j.ok) throw 0; done("sent"); })
+        .catch(() => { btn.disabled = false; btn.textContent = "Send to Matt"; err.innerHTML = 'That didn\'t go through. Try again, call or text Matt at <a href="tel:4125250112">412.525.0112</a>, or email <a href="mailto:' + CFG.email + '">' + CFG.email + '</a>.'; });
       return;
     }
     location.href = "mailto:" + CFG.email + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(text);
